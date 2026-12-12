@@ -59,7 +59,7 @@ def _session(plan: TemporarySharePlan, tmp_path: Path, **overrides) -> Temporary
 
 
 def _host_plan(direction: str, password: str = PASSWORD) -> TemporarySharePlan:
-    return TemporarySharePlan(role="host", direction=direction, password=password, code="123456")
+    return TemporarySharePlan(role="host", direction=direction, password=password, code="12345")
 
 
 class TestModel:
@@ -89,7 +89,7 @@ class TestInvite:
         assert plan.share_name == session.share_name
         assert plan.creator_cid == CREATOR
         assert plan.creator_fingerprint == FINGERPRINT
-        assert plan.code == "123456"
+        assert plan.code == "12345"
 
     def test_tampered_body_is_rejected(self, tmp_path):
         session = _session(_host_plan("bidirectional"), tmp_path)
@@ -570,3 +570,44 @@ class TestRecoveryContinue:
         _, orphan, home, cache = self._orphan(tmp_path, password="")
         continued = adopt_recovered_session(orphan, home=home, cache_root=cache)
         assert continued.plan.password == ""
+
+
+class TestAutoEndMarker:
+    def test_marker_and_recovery_keep_the_local_auto_end_option(self, tmp_path):
+        home = tmp_path / "home"
+        home.mkdir()
+        folder = home / "shared"
+        folder.mkdir()
+        cache = tmp_path / "cache"
+        from hsync_common.filelock import lock_path_for
+
+        from hsync_desktop.temporary_share.session import (
+            adopt_recovered_session,
+            create_session_in_place,
+            update_marker_phase,
+        )
+
+        plan = TemporarySharePlan(
+            role="host",
+            direction="upload-only",
+            password=PASSWORD,
+            auto_end_after_sync=True,
+        )
+        session = create_session_in_place(
+            plan,
+            folder,
+            creator_cid=CREATOR,
+            creator_fingerprint=FINGERPRINT,
+            home=home,
+            cache_root=cache,
+        )
+        record = json.loads(session.marker_path.read_text())
+        assert record["auto_end_after_sync"] is True
+        locks = session.state_dir / "locks"
+        locks.mkdir()
+        lock_path_for(locks, str(session.folder)).write_text("")
+        update_marker_phase(session, "client_started")
+        orphan = discover_orphans(cache, home=home)[0]
+        assert orphan.auto_end_after_sync is True
+        continued = adopt_recovered_session(orphan, home=home, cache_root=cache)
+        assert continued.plan.auto_end_after_sync is True

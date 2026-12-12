@@ -139,7 +139,8 @@ The draft is persisted under `wizard/*`; see [wizard.md](modules/wizard.md).
 
 - `hsync_desktop/temporary_share/model.py::TemporarySharePlan`: role
   (`host`/`joiner`), creator direction, generated password (repr-hidden), optional
-  6-digit code, optional invite coordinates.
+  5-digit optional verification code (digit-free labels), optional invite
+  coordinates, and a local `auto_end_after_sync` option.
 - `hsync_desktop/temporary_share/model.py::TemporaryShareSession`: session id,
   plan, generated bucket/share name, engine root, state directory, marker path,
   creator CID/fingerprint, `folder_owned`, `owned_root`, `display_label` and

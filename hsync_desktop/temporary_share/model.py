@@ -83,6 +83,7 @@ class TemporarySharePlan:
     selection_mode: SelectionMode = "folder"
     source_paths: tuple[Path, ...] = ()
     receive_folder: Path | None = None
+    auto_end_after_sync: bool = False
 
     def __post_init__(self) -> None:
         if self.role not in ("host", "joiner"):

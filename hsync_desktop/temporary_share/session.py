@@ -90,6 +90,7 @@ class OrphanedShare:
     direction: str
     open: bool
     selection_mode: str
+    auto_end_after_sync: bool
     display_label: str
     continuable: bool
 
@@ -515,6 +516,7 @@ def write_marker(
         "state_dir": str(session.state_dir),
         "display_label": session.display_label,
         "selection_mode": session.plan.selection_mode,
+        "auto_end_after_sync": session.plan.auto_end_after_sync,
         "receive_folder": str(session.plan.receive_folder) if session.plan.receive_folder else None,
         "created_at": session.created_at,
         "creator_cid": session.creator_cid,
@@ -624,6 +626,7 @@ def adopt_recovered_session(
         share_name=orphan.share_name,
         selection_mode=orphan.selection_mode,  # type: ignore[arg-type]
         receive_folder=orphan.folder if not orphan.folder_owned else None,
+        auto_end_after_sync=orphan.auto_end_after_sync,
     )
     session_id = secrets.token_hex(8)
     marker_dir = (cache_root or cache_dir()) / "temporary-shares"
@@ -707,6 +710,7 @@ def discover_orphans(
             direction = str(record.get("direction") or "")
             is_open = record.get("open") is True
             selection_mode = str(record.get("selection_mode") or "folder")
+            auto_end_after_sync = record.get("auto_end_after_sync") is True
             display_label = str(record.get("display_label") or folder.name)
             if selection_mode not in ("folder", "files"):
                 continue
@@ -762,6 +766,7 @@ def discover_orphans(
                 direction=direction,
                 open=is_open,
                 selection_mode=selection_mode,
+                auto_end_after_sync=auto_end_after_sync,
                 display_label=display_label,
                 continuable=continuable,
             )

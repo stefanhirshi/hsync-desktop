@@ -1084,6 +1084,10 @@ class UiBuildMixin:
         self._menu_sync.addAction(self._act_file_receive)
 
         self._menu_sync.addSeparator()
+        # Temporary sharing is a run workflow, not a file/profile command; it
+        # closes the run controls before the recovery surface.
+        self._create_temporary_share_menu()
+        self._menu_sync.addSeparator()
 
         # The trash is the recovery surface for the deletions this device
         # applied (ADR-0056): a recovery entry, not a run control, so it closes
@@ -1102,10 +1106,6 @@ class UiBuildMixin:
         self._act_file_new_share = QAction(tr("shares.menu.new"), self)
         self._act_file_new_share.triggered.connect(self._on_new_share)
         self._menu_file.addAction(self._act_file_new_share)
-
-        # Temporary sharing is a session, not a saved share: its commands live in
-        # their own submenu so they cannot be confused with a persistent profile.
-        self._create_temporary_share_menu()
 
         self._menu_file.addSeparator()
 

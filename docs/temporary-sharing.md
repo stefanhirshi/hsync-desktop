@@ -2,7 +2,7 @@
 
 A temporary share moves files directly between devices on the same network for a
 short session. It is not a saved share: it has its own identity and passphrase,
-and the app removes the session state when it ends (or after one hour). Unlike
+and the app removes the session state when you end it. Unlike
 normal P2P, a temporary session is discovered over mDNS only and does not use a
 rendezvous server.
 
@@ -19,25 +19,27 @@ folder. Received files always go to a folder you choose.
 
 ## Create a share
 
-1. Choose **File → Temporary sharing**.
-2. Pick one of the three directions.
+1. Choose **Sync → Temporary sharing → Start temporary share**.
+2. In the wizard, pick one of the three direction cards.
 3. Choose what to share:
    - **Send only**: **Share a folder** (used in place, no copy) or **Send
      selected files** (copied to a temporary `HSYNC Sessions` snapshot that is
      removed at End).
    - **Receive only**: the folder where incoming files will land.
    - **Exchange**: your local folder; each device has its own synchronized copy.
-4. Leave **Protect with a password** on (use **Show** to reveal it), or confirm
-   an open share. The optional 6-digit safety code is off by default.
-5. Review the summary (direction, protection, code, path, free space) and confirm.
+4. Leave the **Protect with a password** switch on (use the eye icon to reveal
+   it), or confirm an open share. The optional verification code switch is off
+   by default.
+5. Optionally enable **End automatically after a successful sync**. Review the
+   summary and start.
 
 Starting a temporary share stops a running persistent sync; it is not restarted
 automatically when the share ends. A folder already used by a saved share is
 accepted only after this confirmation. An in-place folder receives the engine's
 hidden `.hsyncfolder` sentinel; your files are not modified by the app.
 
-The banner shows the local path, participants and remaining time, with **Invite**,
-**Open folder** and **End**.
+The banner shows the local path and connected participants, with **Invite**,
+**Open folder** and **End**; there is no time limit.
 
 If the installed client does not advertise the temporary options and events
 contract, the entry points are disabled with the missing capability named.
@@ -47,12 +49,12 @@ session password, so share it only with the people you choose.
 
 ## Join a share
 
-1. Choose **File → Join temporary share**.
-2. Paste the invite.
+1. Choose **Sync → Temporary sharing → Join temporary share**.
+2. In the wizard, paste the invite and continue.
 3. Choose your local folder (or selected files when the share makes you a
    sender). The default receive folder is `Downloads/HSYNC <date time>`; you can
    choose another existing folder.
-4. Choose **Join**.
+4. Optionally enable auto-end and review; choose **Join**.
 
 The app verifies the invite, shows the assigned direction, pins exactly the
 creator's fingerprint and connects. Compare the safety code with the creator's
@@ -83,7 +85,7 @@ End; the originals are untouched.
 
 ## End the share
 
-Choose **End share** in the banner (or **File → Temporary sharing → End**). The
+Choose **End share** in the banner (or **Sync → Temporary sharing → End**). The
 engine and any import worker stop first, then the app removes only:
 
 - the hidden session state (identity, pins, sync DB, locks, trash);
@@ -104,8 +106,9 @@ password; a participant record cannot be continued without an invite.
 
 ## Limits
 
-- One session lasts at most one hour.
+- A session lasts until you end it; auto-end is optional and local to each device.
 - The app never deletes user folders or user files.
+- Auto-end closes only after a verified successful sync and keeps your files.
 - Only regular files and folders travel; symlinks and special files are refused.
 - Open shares (no password) are available on the whole network; use them only on
   a trusted network.

@@ -101,8 +101,10 @@ folder is configured yet, i.e. when the setup is still pending.
 
 ## Temporary sharing card
 
-Below the four mode cards, **Temporary sharing** opens the one-off share flow
+Above the four permanent mode cards, the **Temporary sharing** action card opens
+the guided one-off share wizard
 instead of saving a mode: it closes the wizard, writes no draft and starts no
 persistent configuration. If the installed client does not advertise the
-temporary options and events contract, the card stays visible but disabled and
-explains the missing capability.
+temporary options and events contract, the action card stays visible but disabled
+and explains the missing capability. The four persistent modes sit under the
+“Permanent sync” section below it.

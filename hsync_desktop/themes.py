@@ -285,6 +285,27 @@ QGroupBox::title {{
     left: 12px;
     padding: 0 6px;
 }}
+QPushButton#actionCard {{
+    text-align: left;
+    border: 1px solid {accent};
+    border-radius: 8px;
+    background-color: {card_selected};
+    padding: 0;
+}}
+QPushButton#actionCard:hover {{
+    border-color: {accent_hover};
+}}
+QPushButton#actionCard:focus {{
+    border: 2px solid {accent};
+}}
+QPushButton#actionCard:disabled {{
+    color: {disabled_text};
+    border-color: {border};
+    background-color: transparent;
+}}
+QPushButton#actionCard:disabled QLabel {{
+    color: {disabled_text};
+}}
 QFrame#radioCard {{
     border: 1px solid {border};
     border-radius: 8px;

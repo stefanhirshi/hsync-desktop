@@ -5871,10 +5871,14 @@ class TestMenuConventions:
         assert tr("menu.setup_wizard") not in self._bar_texts(window)
         assert tr("menu.setup_wizard") in self._texts(window._menu_help)
 
-    def test_the_sync_menu_has_no_direction_submenu(self, window):
+    def test_the_sync_menu_has_only_the_temporary_submenu(self, window):
         """The direction is configured in Settings → Sync, never in the menu."""
-        assert [action.menu() for action in window._menu_sync.actions() if action.menu()] == []
+        assert [action.menu() for action in window._menu_sync.actions() if action.menu()] == [
+            window._menu_temporary
+        ]
+        assert window._menu_temporary.title() == tr("temporary.menu.title")
         assert tr("settings.sync_direction") not in self._texts(window._menu_sync)
+        assert tr("temporary.menu.create") not in self._texts(window._menu_file)
 
     def test_the_trash_sits_after_the_scoped_runs(self, window):
         """Recovery closes the menu; only commands that start work lead it."""

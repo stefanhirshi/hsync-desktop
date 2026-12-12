@@ -247,9 +247,10 @@ terminology/i18n in `tests/test_locales.py`.
 
 ## Temporary sharing entry
 
-`hsync_desktop/wizard/pages/mode.py::ModePage` shows a separate
-**Temporary sharing** action card (not a `WizardMode`) below the four persistent
-modes. It is disabled with a capability reason when the client probe fails, and
-emits `temporary_requested`; `SetupWizard` then closes without saving a draft and
-the main window opens the create flow. First auto-open passes
-`suggest_temporary=True`, which focuses the card.
+`hsync_desktop/wizard/pages/mode.py::ModePage` shows a **Temporary sharing**
+action card (`ActionCard`) above the four persistent modes, followed by a
+“Permanent sync” section title. It is not a `WizardMode`. It is disabled with a
+capability reason when the client probe fails, and emits `temporary_requested`;
+`SetupWizard` then closes without saving a draft and the main window opens the
+create wizard. First auto-open passes `suggest_temporary=True`, which focuses the
+card when enabled.

@@ -591,6 +591,12 @@ disable unsupported controls) is realized in
 - **No temporary mutations beyond additions/content edits**: delete, trash,
   rename and permission-only changes are disabled in every temporary mode,
   including Exchange; there is no temporary trash to delete at End.
+- **No artificial session lifetime**: a temporary session lasts until the user
+  ends it. An opt-in, local “end after a successful sync” switch uses the same
+  verified completion evidence; it is never encoded in the invite.
+- **Wizard, not a form**: create and join are step-by-step wizards using the
+  Setup-wizard direction cards and Settings toggle/reveal controls; the invite
+  code is five digits and labels do not advertise a digit count.
 - **Local-only end, user data preserved**: stopping is local; no remote wipe.
   End removes temporary state/marker and an app-owned selected-files snapshot only,
   after the client/worker exit is verified. User folders and files remain; Cancel

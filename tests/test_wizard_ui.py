@@ -940,3 +940,27 @@ class TestModePageFitsWithoutClipping:
         page = wizard.mode_page
         assert page.height() >= page.minimumSizeHint().height()
         assert wizard._stack_scroll.verticalScrollBar().maximum() > 0
+
+
+class TestTemporaryActionCardPlacement:
+    def test_action_card_precedes_the_permanent_modes(self, qtbot):
+        from hsync_desktop.wizard.pages.mode import ModePage
+
+        page = ModePage()
+        qtbot.addWidget(page)
+        layout = page.layout()
+        assert layout is not None
+        temp_index = layout.indexOf(page._temporary)
+        section_index = layout.indexOf(page._permanent_title)
+        first_card = layout.indexOf(next(iter(page._cards.values())))
+        assert 0 <= temp_index < section_index < first_card
+
+    def test_suggested_focus_targets_the_action_card(self, qtbot):
+        from hsync_desktop.wizard.pages.mode import ModePage
+
+        page = ModePage()
+        qtbot.addWidget(page)
+        page.set_temporary_capability(True)
+        page.set_temporary_suggested(True)
+        page.focus_first()
+        assert page._suggested is True

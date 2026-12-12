@@ -14,25 +14,17 @@ Consumers: ``hsync_desktop.main_window.temporary_share``.
 from __future__ import annotations
 
 import secrets
-from dataclasses import replace
 from pathlib import Path
-from typing import cast
 
-from hsync_common.protocol.rdv_tokens import (
-    WeakGroupPassphrase,
-    validate_group_passphrase,
-)
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
@@ -42,20 +34,14 @@ from PySide6.QtWidgets import (
 
 from hsync_desktop.i18n import tr
 from hsync_desktop.temporary_share.invite import (
-    InviteError,
-    decode_invite,
     qr_matrix,
 )
-from hsync_desktop.temporary_share.model import SelectionMode, ShareDirection, TemporarySharePlan
 from hsync_desktop.temporary_share.session import suggested_receive_folder
 
 __all__ = [
     "EndShareDialog",
     "FolderSelectionControls",
     "InviteDialog",
-    "JoinDialog",
-    "TemporaryShareDialog",
-    "TemporaryShareSummaryDialog",
     "generate_passphrase",
     "generate_safety_code",
 ]
@@ -67,8 +53,8 @@ def generate_passphrase() -> str:
 
 
 def generate_safety_code() -> str:
-    """A six-digit numeric code the two screens compare out of band."""
-    return f"{secrets.randbelow(1_000_000):06d}"
+    """A five-digit numeric code the two screens compare out of band."""
+    return f"{secrets.randbelow(100_000):05d}"
 
 
 class FolderSelectionControls(QWidget):
@@ -172,277 +158,6 @@ class FolderSelectionControls(QWidget):
         return "folder", Path(folder_text), (), None
 
 
-class TemporaryShareDialog(QDialog):
-    """Create a share: pick the direction, choose protected or open."""
-
-    def __init__(
-        self, parent: QWidget | None = None, *, initial_folder: Path | None = None
-    ) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(tr("temporary.create.title"))
-        self.setModal(True)
-        self.setMinimumWidth(520)
-        self._plan: TemporarySharePlan | None = None
-
-        layout = QVBoxLayout(self)
-        intro = QLabel(tr("temporary.create.intro"))
-        intro.setWordWrap(True)
-        layout.addWidget(intro)
-
-        self._direction_buttons: dict[str, QRadioButton] = {}
-        for direction, key in (
-            ("upload-only", "temporary.direction.send_only"),
-            ("download-only", "temporary.direction.receive_only"),
-            ("bidirectional", "temporary.direction.exchange"),
-        ):
-            button = QRadioButton(tr(key))
-            self._direction_buttons[direction] = button
-            button.toggled.connect(self._update_selection_ui)
-            layout.addWidget(button)
-            description = QLabel(tr(f"{key}.desc"))
-            description.setWordWrap(True)
-            description.setContentsMargins(24, 0, 0, 8)
-            description.setProperty("directionFor", direction)
-            layout.addWidget(description)
-        self._direction_buttons["bidirectional"].setChecked(True)
-
-        self._selection = FolderSelectionControls(
-            self,
-            allow_files=True,
-            initial_folder=initial_folder,
-            default_folder=suggested_receive_folder(),
-            folder_label=tr("temporary.select.share_folder"),
-        )
-        layout.addWidget(self._selection)
-        self._update_selection_ui()
-
-        self._protect = QCheckBox(tr("temporary.create.protect"))
-        self._protect.setChecked(True)
-        self._protect.toggled.connect(self._on_protection_toggled)
-        layout.addWidget(self._protect)
-
-        password_row = QHBoxLayout()
-        self._password_edit = QLineEdit(generate_passphrase(), self)
-        self._password_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        password_row.addWidget(self._password_edit, 1)
-        self._reveal = QCheckBox(tr("temporary.create.reveal"), self)
-        self._reveal.toggled.connect(self._on_reveal_toggled)
-        password_row.addWidget(self._reveal)
-        self._regenerate = QPushButton(tr("temporary.create.regenerate"), self)
-        self._regenerate.clicked.connect(lambda: self._password_edit.setText(generate_passphrase()))
-        password_row.addWidget(self._regenerate)
-        layout.addLayout(password_row)
-
-        self._open_warning = QLabel(tr("temporary.create.open_warning"))
-        self._open_warning.setWordWrap(True)
-        self._open_warning.hide()
-        layout.addWidget(self._open_warning)
-
-        self._code = QCheckBox(tr("temporary.create.code"), self)
-        layout.addWidget(self._code)
-
-        self._error = QLabel("", self)
-        self._error.setStyleSheet("color: #b91c1c;")
-        self._error.setWordWrap(True)
-        self._error.hide()
-        layout.addWidget(self._error)
-
-        buttons = QHBoxLayout()
-        buttons.addStretch(1)
-        cancel = QPushButton(tr("btn.cancel"), self)
-        cancel.setDefault(True)
-        cancel.clicked.connect(self.reject)
-        buttons.addWidget(cancel)
-        create = QPushButton(tr("temporary.create.action"), self)
-        create.setDefault(True)
-        create.clicked.connect(self._on_create)
-        buttons.addWidget(create)
-        layout.addLayout(buttons)
-
-    def _on_protection_toggled(self, protected: bool) -> None:
-        self._password_edit.setEnabled(protected)
-        self._reveal.setEnabled(protected)
-        self._regenerate.setEnabled(protected)
-        self._open_warning.setVisible(not protected)
-
-    def _on_reveal_toggled(self, revealed: bool) -> None:
-        self._password_edit.setEchoMode(
-            QLineEdit.EchoMode.Normal if revealed else QLineEdit.EchoMode.Password
-        )
-
-    def _update_selection_ui(self) -> None:
-        if not hasattr(self, "_selection"):
-            return
-        direction = self._selected_direction()
-        sender_only = direction == "upload-only"
-        self._selection.set_allow_files(sender_only)
-        if sender_only:
-            self._selection.set_folder_label(tr("temporary.select.share_folder"))
-        elif direction == "download-only":
-            self._selection.set_folder_label(tr("temporary.select.receive_folder"))
-        else:
-            self._selection.set_folder_label(tr("temporary.select.exchange_folder"))
-
-    def _selected_direction(self) -> str:
-        for direction, button in self._direction_buttons.items():
-            if button.isChecked():
-                return direction
-        return "bidirectional"
-
-    def _confirm_open_share(self) -> bool:
-        """Explicit destructive-role confirmation before an open share starts."""
-        warning = QMessageBox(self)
-        warning.setIcon(QMessageBox.Icon.Warning)
-        warning.setWindowTitle(tr("temporary.create.title"))
-        warning.setText(tr("temporary.create.open_confirmation"))
-        yes = warning.addButton(
-            tr("temporary.create.open_confirm"), QMessageBox.ButtonRole.DestructiveRole
-        )
-        cancel = warning.addButton(tr("btn.cancel"), QMessageBox.ButtonRole.RejectRole)
-        warning.setDefaultButton(cancel)
-        warning.exec()
-        return warning.clickedButton() is yes
-
-    def _confirm_summary(self, plan: TemporarySharePlan) -> bool:
-        import shutil
-
-        home = Path.home()
-        try:
-            free_bytes = shutil.disk_usage(plan.receive_folder or home).free
-        except OSError:
-            free_bytes = None
-        dialog = TemporaryShareSummaryDialog(
-            plan, home=home, free_bytes=free_bytes, folder=plan.receive_folder, parent=self
-        )
-        return dialog.exec() == QDialog.DialogCode.Accepted
-
-    def _on_create(self) -> None:
-        protected = self._protect.isChecked()
-        password = self._password_edit.text() if protected else ""
-        if not protected and not self._confirm_open_share():
-            return
-        if protected:
-            try:
-                validate_group_passphrase(password)
-            except WeakGroupPassphrase:
-                self._show_error(tr("temporary.create.weak_password"))
-                return
-        mode, folder, sources, selection_error = self._selection.selection()
-        if selection_error:
-            self._show_error(selection_error)
-            return
-        direction = cast(ShareDirection, self._selected_direction())
-        plan = TemporarySharePlan(
-            role="host",
-            direction=direction,
-            password=password,
-            code=generate_safety_code() if self._code.isChecked() else None,
-            selection_mode=cast(SelectionMode, mode),
-            source_paths=sources,
-            receive_folder=folder,
-        )
-        if not self._confirm_summary(plan):
-            return
-        self._plan = plan
-        self.accept()
-
-    def _show_error(self, message: str) -> None:
-        self._error.setText(message)
-        self._error.show()
-
-    def result_plan(self) -> TemporarySharePlan | None:
-        return self._plan
-
-
-class TemporaryShareSummaryDialog(QDialog):
-    """Second create step: what will start, where, and what stops.
-
-    No share name is shown: the folder is described generically, and the exact
-    path is only visible in operational dialogs. The confirmation states that a
-    running persistent sync will stop and will not restart automatically.
-    """
-
-    def __init__(
-        self,
-        plan: TemporarySharePlan,
-        *,
-        home: Path,
-        free_bytes: int | None,
-        folder: Path | None = None,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(tr("temporary.summary.title"))
-        self.setModal(True)
-        self.setMinimumWidth(480)
-        layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(tr("temporary.banner.generic")))
-        direction_key = (
-            "temporary.direction."
-            + {
-                "upload-only": "send_only",
-                "download-only": "receive_only",
-                "bidirectional": "exchange",
-            }[plan.direction]
-        )
-        layout.addWidget(
-            QLabel(tr("temporary.summary.direction").replace("{direction}", tr(direction_key)))
-        )
-        protection = (
-            tr("temporary.summary.open") if plan.is_open else tr("temporary.summary.protected")
-        )
-        layout.addWidget(QLabel(protection))
-        code = tr("temporary.summary.code_on") if plan.code else tr("temporary.summary.code_off")
-        layout.addWidget(QLabel(code))
-        if plan.selection_mode == "files":
-            summary_folder = tr("temporary.summary.files").replace(
-                "{count}", str(len(plan.source_paths))
-            )
-        elif folder is not None:
-            summary_folder = tr("temporary.summary.folder_path").replace("{path}", str(folder))
-        else:
-            summary_folder = tr("temporary.summary.folder").replace("{home}", str(home))
-        layout.addWidget(QLabel(summary_folder))
-        if free_bytes is not None:
-            free_mb = free_bytes // (1024 * 1024)
-            layout.addWidget(QLabel(tr("temporary.summary.free").replace("{free}", str(free_mb))))
-        warning = QLabel(tr("temporary.summary.warning"))
-        warning.setWordWrap(True)
-        layout.addWidget(warning)
-        if plan.selection_mode == "folder" and folder is not None and folder.exists():
-            sentinel = QLabel(tr("temporary.summary.sentinel"))
-            sentinel.setWordWrap(True)
-            layout.addWidget(sentinel)
-            try:
-                non_empty = any(folder.iterdir())
-            except OSError:
-                non_empty = False
-            if non_empty:
-                existing = QLabel(tr("temporary.summary.non_empty"))
-                existing.setWordWrap(True)
-                layout.addWidget(existing)
-        if plan.direction == "bidirectional":
-            exchange_note = QLabel(tr("temporary.summary.exchange_no_delete"))
-            exchange_note.setWordWrap(True)
-            layout.addWidget(exchange_note)
-        note = QLabel(tr("temporary.summary.stop_warning"))
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        disclaimer = QLabel(tr("temporary.disclaimer"))
-        disclaimer.setWordWrap(True)
-        layout.addWidget(disclaimer)
-        buttons = QHBoxLayout()
-        buttons.addStretch(1)
-        back = QPushButton(tr("btn.cancel"), self)
-        back.clicked.connect(self.reject)
-        buttons.addWidget(back)
-        start = QPushButton(tr("temporary.create.action"), self)
-        start.setDefault(True)
-        start.clicked.connect(self.accept)
-        buttons.addWidget(start)
-        layout.addLayout(buttons)
-
-
 class InviteDialog(QDialog):
     """Show the copyable invite (and a QR when a backend is installed)."""
 
@@ -496,136 +211,6 @@ class InviteDialog(QDialog):
 
     def invite_text(self) -> str:
         return self._text.toPlainText()
-
-
-class JoinDialog(QDialog):
-    """Paste an invite, validate it and return the participant plan."""
-
-    def __init__(
-        self, parent: QWidget | None = None, *, initial_folder: Path | None = None
-    ) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(tr("temporary.join.title"))
-        self.setModal(True)
-        self.setMinimumWidth(480)
-        self._plan: TemporarySharePlan | None = None
-        layout = QVBoxLayout(self)
-        intro = QLabel(tr("temporary.join.intro"))
-        intro.setWordWrap(True)
-        layout.addWidget(intro)
-        self._text = QPlainTextEdit("", self)
-        self._text.setPlaceholderText(tr("temporary.join.placeholder"))
-        self._text.setFixedHeight(96)
-        self._text.textChanged.connect(self._update_preview)
-        layout.addWidget(self._text)
-        self._preview = QLabel("", self)
-        self._preview.setWordWrap(True)
-        self._preview.hide()
-        layout.addWidget(self._preview)
-        self._selection = FolderSelectionControls(
-            self,
-            allow_files=False,
-            initial_folder=initial_folder,
-            default_folder=suggested_receive_folder(),
-            folder_label=tr("temporary.select.receive_folder"),
-        )
-        self._selection.setVisible(False)
-        self._selection_direction = ""
-        layout.addWidget(self._selection)
-        stop_note = QLabel(tr("temporary.summary.stop_warning"), self)
-        stop_note.setWordWrap(True)
-        layout.addWidget(stop_note)
-        buttons = QHBoxLayout()
-        paste = QPushButton(tr("temporary.join.paste"), self)
-        paste.clicked.connect(self._paste)
-        buttons.addWidget(paste)
-        buttons.addStretch(1)
-        cancel = QPushButton(tr("btn.cancel"), self)
-        cancel.setDefault(True)
-        cancel.clicked.connect(self.reject)
-        buttons.addWidget(cancel)
-        join = QPushButton(tr("temporary.join.action"), self)
-        join.setDefault(True)
-        join.clicked.connect(self._on_join)
-        buttons.addWidget(join)
-        layout.addLayout(buttons)
-        self._error = QLabel("", self)
-        self._error.setStyleSheet("color: #b91c1c;")
-        self._error.setWordWrap(True)
-        self._error.hide()
-        layout.addWidget(self._error)
-
-    def _update_preview(self) -> None:
-        """Show the assigned direction (and open-share warning) without starting."""
-        try:
-            plan = decode_invite(self._text.toPlainText())
-        except InviteError:
-            self._preview.hide()
-            return
-        direction_key = (
-            "temporary.direction."
-            + {
-                "upload-only": "send_only",
-                "download-only": "receive_only",
-                "bidirectional": "exchange",
-            }[plan.direction]
-        )
-        text = tr("temporary.summary.direction").replace("{direction}", tr(direction_key))
-        if plan.is_open:
-            text = f"{text} · {tr('temporary.summary.open')}"
-        if plan.code:
-            text = f"{text} · {tr('temporary.invite.code')}: {plan.code}"
-        self._preview.setText(text)
-        self._preview.show()
-        self._configure_selection(plan.participant_direction)
-
-    def _configure_selection(self, participant_direction: str) -> None:
-        if participant_direction == self._selection_direction:
-            self._selection.setVisible(True)
-            return
-        self._selection_direction = participant_direction
-        self._selection.set_allow_files(participant_direction == "upload-only")
-        if participant_direction == "upload-only":
-            self._selection.set_folder_label(tr("temporary.select.share_folder"))
-        elif participant_direction == "download-only":
-            self._selection.set_folder_label(tr("temporary.select.receive_folder"))
-            self._selection.set_folder(suggested_receive_folder())
-        else:
-            self._selection.set_folder_label(tr("temporary.select.exchange_folder"))
-        self._selection.setVisible(True)
-
-    def _paste(self) -> None:
-        clipboard = QApplication.clipboard()
-        if clipboard is not None:
-            self._text.setPlainText(clipboard.text())
-
-    def _on_join(self) -> None:
-        try:
-            plan = decode_invite(self._text.toPlainText())
-        except InviteError as exc:
-            key = f"temporary.join.error.{exc.reason}"
-            self._error.setText(_translate_or(key, tr("temporary.join.error.generic")))
-            self._error.show()
-            return
-        mode, folder, sources, selection_error = self._selection.selection()
-        if selection_error:
-            self._error.setText(selection_error)
-            self._error.show()
-            return
-        if mode == "files" and plan.participant_direction != "upload-only":
-            self._error.setText(tr("temporary.select.error_files_not_allowed"))
-            self._error.show()
-            return
-        self._plan = replace(
-            plan,
-            selection_mode=cast(SelectionMode, mode),
-            source_paths=sources,
-            receive_folder=folder,
-        )
-        self.accept()
-
-    def result_plan(self) -> TemporarySharePlan | None:
-        return self._plan
 
 
 class EndShareDialog(QDialog):

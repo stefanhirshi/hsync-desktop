@@ -29,7 +29,7 @@ from hsync_desktop.wizard.model import (
     resolve_mode,
 )
 from hsync_desktop.wizard.pages.base import WizardPage
-from hsync_desktop.wizard.widgets import PrimaryButton, RadioCard
+from hsync_desktop.wizard.widgets import ActionCard, PrimaryButton, RadioCard, section_title
 
 __all__ = ["HelpChoiceDialog", "ModePage"]
 
@@ -211,6 +211,15 @@ class ModePage(WizardPage):
         layout = QVBoxLayout(self)
         self._why = muted_label()
         layout.addWidget(self._why)
+        self._temporary = ActionCard(
+            tr("wizard.temporary.title"),
+            tr("wizard.temporary.desc"),
+            "network-p2p",
+        )
+        self._temporary.clicked.connect(self.temporary_requested)
+        layout.addWidget(self._temporary)
+        self._permanent_title = section_title(tr("wizard.section.permanent"))
+        layout.addWidget(self._permanent_title)
         self._cards: dict[WizardMode, RadioCard] = {}
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
@@ -226,13 +235,7 @@ class ModePage(WizardPage):
         self._modes_link = help_link("help.connection_modes", CONNECTION_MODES)
         layout.addWidget(self._modes_link)
         layout.addStretch(1)
-        self._temporary = QPushButton()
-        self._temporary.setObjectName("temporaryShareCard")
-        self._temporary.clicked.connect(self.temporary_requested)
-        layout.addWidget(self._temporary)
-        self._temporary_desc = muted_label()
-        self._temporary_desc.setWordWrap(True)
-        layout.addWidget(self._temporary_desc)
+        self._suggested = False
         self.apply_translations()
 
     def _on_selected(self, _value: object) -> None:
@@ -258,10 +261,8 @@ class ModePage(WizardPage):
         )
 
     def set_temporary_suggested(self, suggested: bool) -> None:
-        self._temporary.setProperty("suggested", suggested)
-        self._temporary.style().unpolish(self._temporary)
-        self._temporary.style().polish(self._temporary)
-        if suggested:
+        self._suggested = suggested
+        if suggested and self._temporary.isEnabled():
             self._temporary.setFocus()
 
     def apply_translations(self) -> None:
@@ -271,8 +272,9 @@ class ModePage(WizardPage):
                 tr(f"wizard.mode.{mode.value}.title"), tr(f"wizard.mode.{mode.value}.desc")
             )
         self._help.setText(tr("wizard.help.not_sure"))
-        self._temporary.setText(tr("wizard.temporary.title"))
-        self._temporary_desc.setText(tr("wizard.temporary.desc"))
+        self._temporary.set_title(tr("wizard.temporary.title"))
+        self._temporary.set_description(tr("wizard.temporary.desc"))
+        self._permanent_title.setText(tr("wizard.section.permanent"))
         set_help_link_text(self._modes_link, "help.connection_modes")
 
     def load(self, draft: WizardDraft) -> None:
@@ -283,4 +285,7 @@ class ModePage(WizardPage):
         draft.mode = self._current_mode()
 
     def focus_first(self) -> None:
+        if self._suggested and self._temporary.isEnabled():
+            self._temporary.setFocus()
+            return
         self._cards[_ORDER[0]].radio.setFocus()

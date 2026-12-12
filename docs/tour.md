@@ -10,13 +10,12 @@ using the app — it is here to answer "what is that icon?".
 
 <img src="assets/screens/03-menu-bar.png" alt="The menu bar: File, Sync, Settings, Help" width="720">
 
-- **File** — **New share…** creates another share, **Temporary sharing** and
-  **Join temporary share** start a one-off session, then the actions on the file
-  or folder you selected (open, copy, rename, …) and **Quit** at the bottom. A
-  running temporary session adds a banner below the toolbar with **Invite**,
-  **Open folder** and **End**.
-- **Sync** — start, stop and compare, plus **Send now** / **Receive now** for one
-  selection and the trash of the files this device deleted.
+- **File** — **New share…** creates another share, then the actions on the file
+  or folder you selected (open, copy, rename, …) and **Quit** at the bottom.
+- **Sync** — start, stop and compare, **Send now** / **Receive now** for one
+  selection, the **Temporary sharing** submenu (start/join/end) and the trash of
+  the files this device deleted. A running temporary session adds a banner below
+  the toolbar with **Invite**, **Open folder** and **End**.
 - **Settings** — the configuration dialog; see
   [Configuration](configuration.md). The [sync
   direction](choose-sync-direction.md) is set here, on the **Sync** tab.

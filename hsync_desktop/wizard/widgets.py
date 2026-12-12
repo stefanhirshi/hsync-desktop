@@ -36,6 +36,7 @@ from hsync_desktop.widgets.labels import muted_label
 from hsync_desktop.widgets.validation import InlineError, set_field_error
 
 __all__ = [
+    "ActionCard",
     "InlineError",
     "PrimaryButton",
     "RadioCard",
@@ -105,6 +106,58 @@ class PrimaryButton(QPushButton):
             max(base.width(), hint.width() + 32),
             max(base.height(), hint.height() + 12),
         )
+
+
+class ActionCard(QPushButton):
+    """A keyboard-accessible action card with icon, title and description."""
+
+    def __init__(
+        self,
+        title: str = "",
+        description: str = "",
+        icon_name: str = "",
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("actionCard")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._card_icon = QLabel(self)
+        self._card_icon.setFixedSize(28, 28)
+        self._card_icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        if icon_name:
+            self._card_icon.setPixmap(icon(icon_name).pixmap(24, 24))
+        self._card_title = QLabel(self)
+        self._card_title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._card_description = muted_label(description)
+        self._card_description.setParent(self)
+        self._card_description.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._chevron = QLabel(self)
+        self._chevron.setText("›")
+        self._chevron.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(12)
+        layout.addWidget(self._card_icon)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        text.addWidget(self._card_title)
+        text.addWidget(self._card_description)
+        layout.addLayout(text, 1)
+        layout.addWidget(self._chevron)
+        self.set_title(title)
+        self.set_description(description)
+
+    def set_title(self, title: str) -> None:
+        self._card_title.setText(title)
+        self.setAccessibleName(title)
+
+    def set_description(self, description: str) -> None:
+        self._card_description.setText(description)
+        self.setAccessibleDescription(description)
+
+    def set_icon_name(self, icon_name: str) -> None:
+        self._card_icon.setPixmap(icon(icon_name).pixmap(24, 24))
 
 
 class RadioCard(QFrame):

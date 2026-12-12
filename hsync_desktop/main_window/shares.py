@@ -152,11 +152,6 @@ class SharesMixin:
         open_action = self._shares_menu.addAction(tr("shares.menu.open_folder"))
         open_action.triggered.connect(self._open_active_folder)
         manage_action = self._shares_menu.addAction(tr("shares.menu.manage"))
-        join_temporary = getattr(self, "_on_temporary_join", None)
-        if callable(join_temporary):
-            join_action = self._shares_menu.addAction(tr("temporary.menu.join"))
-            join_action.triggered.connect(join_temporary)
-            join_action.setEnabled(getattr(self, "_temporary_session", None) is None)
         manage_action.triggered.connect(self._on_manage_shares)
 
     # ── switch ─────────────────────────────────────────────────────────────

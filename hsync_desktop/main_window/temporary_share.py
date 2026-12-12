@@ -13,7 +13,6 @@ Consumers: ``hsync_desktop.main_window.window.MainWindow`` (base class).
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -42,12 +41,7 @@ from hsync_desktop.temporary_share.args import (
 )
 from hsync_desktop.temporary_share.banner import TemporaryShareBanner
 from hsync_desktop.temporary_share.capabilities import probe_temporary_capabilities
-from hsync_desktop.temporary_share.dialog import (
-    EndShareDialog,
-    InviteDialog,
-    JoinDialog,
-    TemporaryShareDialog,
-)
+from hsync_desktop.temporary_share.dialog import EndShareDialog, InviteDialog
 from hsync_desktop.temporary_share.invite import InviteError, encode_invite
 from hsync_desktop.temporary_share.model import (
     TemporarySharePlan,
@@ -67,11 +61,13 @@ from hsync_desktop.temporary_share.session import (
     remove_created_receive_folder,
     update_marker_phase,
 )
+from hsync_desktop.temporary_share.wizard import (
+    CreateTemporaryShareWizard,
+    JoinTemporaryShareWizard,
+)
 
 __all__ = ["TemporaryShareMixin"]
 
-# One session lives at most one hour; the folder/state are ephemeral.
-SESSION_LIFETIME_SECONDS = 60 * 60
 # A short quiet period after the evidence settles; new activity invalidates the
 # queued prompt instead of letting it fire on a stale pass.
 COMPLETION_QUIET_MS = 1500
@@ -106,10 +102,12 @@ class TemporaryShareMixin:
     _share_store: Any
     _temporary_last_counters: dict
     _temporary_copy_dialog: QProgressDialog | None
+    _temporary_capability_ok: bool
     _update_path_display: Callable[[], None]
     _tray: Any
     _engine: HsyncEngine
     _menu_file: QMenu
+    _menu_sync: QMenu
     _file_panel: FilePanel
     _btn_start: QPushButton
     _btn_stop: QPushButton
@@ -142,7 +140,6 @@ class TemporaryShareMixin:
         self._temporary_ready = False
         self._temporary_last_signature = None
         self._temporary_invite_dialog = None
-        self._temporary_started_at = 0.0
         self._temporary_state = "idle"
         self._temporary_expecting_stop = False
         self._temporary_invite_auto_opened = False
@@ -158,6 +155,7 @@ class TemporaryShareMixin:
         self._temporary_prompt_generation = 0
         self._temporary_last_counters = {}
         self._temporary_copy_dialog = None
+        self._temporary_capability_ok = False
 
         widget = cast(QMainWindow, self)
         self._temporary_banner = TemporaryShareBanner(widget.centralWidget())
@@ -170,10 +168,6 @@ class TemporaryShareMixin:
         self._temporary_banner.invite_requested.connect(self._on_temporary_invite)
         self._temporary_banner.open_folder_requested.connect(self._on_temporary_open_folder)
         self._temporary_banner.end_requested.connect(self._on_temporary_end)
-
-        self._temporary_countdown = QTimer(widget)
-        self._temporary_countdown.setInterval(1000)
-        self._temporary_countdown.timeout.connect(self._on_temporary_tick)
 
         self._engine.temporary_host_ready.connect(self._on_temporary_host_ready)
         self._engine.sync_completed.connect(self._on_temporary_sync_completed)
@@ -233,18 +227,20 @@ class TemporaryShareMixin:
     # ── Menu ─────────────────────────────────────────────────────────────
 
     def _create_temporary_share_menu(self) -> None:
-        """Add the always-visible temporary actions to the File menu."""
-        self._menu_file.addSeparator()
-        self._act_temporary_create = self._menu_file.addAction(tr("temporary.menu.create"))
+        """Add the temporary workflow as a Sync submenu (before Trash)."""
+        self._menu_temporary = self._menu_sync.addMenu(tr("temporary.menu.title"))
+        self._act_temporary_create = self._menu_temporary.addAction(tr("temporary.menu.create"))
         self._act_temporary_create.triggered.connect(self._on_temporary_create)
-        self._act_temporary_join = self._menu_file.addAction(tr("temporary.menu.join"))
+        self._act_temporary_join = self._menu_temporary.addAction(tr("temporary.menu.join"))
         self._act_temporary_join.triggered.connect(self._on_temporary_join)
-        self._act_temporary_end = self._menu_file.addAction(tr("temporary.menu.end"))
+        self._menu_temporary.addSeparator()
+        self._act_temporary_end = self._menu_temporary.addAction(tr("temporary.menu.end"))
         self._act_temporary_end.setEnabled(False)
         self._act_temporary_end.triggered.connect(self._on_temporary_end)
 
     def _retranslate_temporary(self) -> None:
         if hasattr(self, "_act_temporary_create"):
+            self._menu_temporary.setTitle(tr("temporary.menu.title"))
             self._act_temporary_create.setText(tr("temporary.menu.create"))
             self._act_temporary_join.setText(tr("temporary.menu.join"))
             self._act_temporary_end.setText(tr("temporary.menu.end"))
@@ -259,13 +255,14 @@ class TemporaryShareMixin:
     def _refresh_temporary_capability(self) -> None:
         """Disable the entry points with a reason when the client is too old."""
         problem = self._temporary_capability_problem()
+        self._temporary_capability_ok = problem is None
         for action in (
             getattr(self, "_act_temporary_create", None),
             getattr(self, "_act_temporary_join", None),
         ):
             if action is None:
                 continue
-            action.setEnabled(problem is None and self._temporary_session is None)
+            action.setEnabled(self._temporary_capability_ok and self._temporary_session is None)
             action.setToolTip(
                 tr("temporary.capability.unsupported").replace("{reason}", problem or "")
                 if problem
@@ -381,7 +378,7 @@ class TemporaryShareMixin:
             self._show_temporary_active_hint()
             return
         initial = Path(self._local_path) if self._local_path else None
-        dialog = TemporaryShareDialog(cast(QWidget, self), initial_folder=initial)
+        dialog = CreateTemporaryShareWizard(cast(QWidget, self), initial_folder=initial)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         plan = dialog.result_plan()
@@ -394,7 +391,7 @@ class TemporaryShareMixin:
             self._show_temporary_active_hint()
             return
         initial = Path(self._local_path) if self._local_path else None
-        dialog = JoinDialog(cast(QWidget, self), initial_folder=initial)
+        dialog = JoinTemporaryShareWizard(cast(QWidget, self), initial_folder=initial)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         plan = dialog.result_plan()
@@ -517,7 +514,6 @@ class TemporaryShareMixin:
         self._temporary_prompted_cids.clear()
         self._temporary_pass_complete = False
         self._temporary_last_signature = None
-        self._temporary_started_at = time.monotonic()
         self._apply_temporary_file_policy(session)
         try:
             update_marker_phase(session, "prepared")
@@ -537,7 +533,6 @@ class TemporaryShareMixin:
         self._enter_running_ui()
         self._render_temporary_banner()
         self._temporary_banner.show()
-        self._temporary_countdown.start()
         self._append_desktop_log(
             "INFO",
             tr("temporary.log.started")
@@ -593,7 +588,6 @@ class TemporaryShareMixin:
         except (UnsafeCleanup, OSError) as exc:
             self._append_desktop_log("WARNING", f"Temporary cleanup failed: {exc}")
         self._temporary_banner.hide()
-        self._temporary_countdown.stop()
         self._update_menu_state()
 
     # ── Host readiness / invite ──────────────────────────────────────────
@@ -743,24 +737,7 @@ class TemporaryShareMixin:
             return tr("temporary.state.ending")
         if self._temporary_state == "cleanup_failed":
             return tr("temporary.state.cleanup_failed")
-        return self._temporary_remaining_text()
-
-    def _temporary_remaining_text(self) -> str:
-        remaining = int(SESSION_LIFETIME_SECONDS - (time.monotonic() - self._temporary_started_at))
-        if remaining <= 0:
-            return ""
-        minutes, seconds = divmod(remaining, 60)
-        return tr("temporary.banner.remaining").replace("{time}", f"{minutes:02d}:{seconds:02d}")
-
-    @Slot()
-    def _on_temporary_tick(self) -> None:
-        if self._temporary_session is None:
-            self._temporary_countdown.stop()
-            return
-        if time.monotonic() - self._temporary_started_at >= SESSION_LIFETIME_SECONDS:
-            self._end_temporary_session(automatic=True)
-            return
-        self._temporary_banner.set_remaining(self._temporary_remaining_text())
+        return ""
 
     @Slot(int, int)
     def _on_temporary_peers(self, connected: int, total: int) -> None:
@@ -804,7 +781,7 @@ class TemporaryShareMixin:
         self._temporary_prompt_generation = self._temporary_activity_generation
         QTimer.singleShot(COMPLETION_QUIET_MS, self._maybe_prompt_temporary_completion)
 
-    def _maybe_prompt_temporary_completion(self) -> None:
+    def _maybe_prompt_temporary_completion(self) -> None:  # noqa: C901
         """Prompt only on verified convergence with content and a new device.
 
         Evidence: a complete serving pass for the current stint, a current
@@ -862,6 +839,9 @@ class TemporaryShareMixin:
         if actions <= 0 and int(getattr(self, "_share_total_bytes", 0) or 0) <= 0:
             return
         self._temporary_prompted_cids.update(remote_cids)
+        if session.plan.auto_end_after_sync:
+            self._end_temporary_session(after_sync=True)
+            return
         self._prompt_temporary_converged()
 
     def _prompt_temporary_converged(self) -> None:
@@ -888,9 +868,9 @@ class TemporaryShareMixin:
 
     @Slot()
     def _on_temporary_end(self) -> None:
-        self._end_temporary_session(automatic=False)
+        self._end_temporary_session()
 
-    def _end_temporary_session(self, *, automatic: bool) -> None:
+    def _end_temporary_session(self, *, after_sync: bool = False) -> None:
         session = self._temporary_session
         window = cast(QMainWindow, self)
         window.raise_()
@@ -901,21 +881,11 @@ class TemporaryShareMixin:
         self._file_panel.set_temporary_drop(
             True, allow_drops=False, allow_mutations=False, staging_dir=None
         )
-        if automatic:
-            # The lifetime expired: the engine stops either way; Cancel keeps the
-            # data and still cleans only the temporary state.
+        if after_sync:
             self._temporary_state = "ending"
             self._stop_temporary_engine()
             if self._temporary_state == "cleanup_failed":
                 return
-            dialog = EndShareDialog(
-                self._end_summary(session),
-                cast(QWidget, self),
-                folder=str(session.folder),
-                details=self._end_details(),
-                folder_owned=session.folder_owned,
-            )
-            dialog.exec()
         else:
             dialog = EndShareDialog(
                 self._end_summary(session),
@@ -956,7 +926,6 @@ class TemporaryShareMixin:
         self._temporary_last_signature = None
         self._temporary_invite_dialog = None
         self._temporary_prompted_cids.clear()
-        self._temporary_countdown.stop()
         self._temporary_banner.hide()
         self._file_panel.set_temporary_drop(False)
         self._restore_temporary_header(session)
@@ -964,7 +933,10 @@ class TemporaryShareMixin:
         if previous:
             self._set_path(previous)
             self._file_panel.load_local_files(previous)
-        self._append_desktop_log("INFO", tr("temporary.log.ended"))
+        self._append_desktop_log(
+            "INFO",
+            tr("temporary.log.auto_ended") if after_sync else tr("temporary.log.ended"),
+        )
         self._update_menu_state()
 
     def _apply_temporary_file_policy(self, session: TemporaryShareSession) -> None:
@@ -1099,7 +1071,6 @@ class TemporaryShareMixin:
         self._temporary_session = None
         self._temporary_state = "idle"
         self._temporary_ready = False
-        self._temporary_countdown.stop()
         self._temporary_banner.hide()
         self._file_panel.set_temporary_drop(False)
         self._restore_temporary_header(session)
@@ -1117,8 +1088,8 @@ class TemporaryShareMixin:
         active = self._temporary_session is not None
         state = getattr(self, "_temporary_state", "idle")
         if hasattr(self, "_act_temporary_end"):
-            self._act_temporary_create.setEnabled(not active)
-            self._act_temporary_join.setEnabled(not active)
+            self._act_temporary_create.setEnabled(not active and self._temporary_capability_ok)
+            self._act_temporary_join.setEnabled(not active and self._temporary_capability_ok)
             self._act_temporary_end.setEnabled(active and state != "ending")
         if active and getattr(self, "_tray", None) is not None:
             self._tray.set_temporary_locked(True, can_restart=state == "client_exited")
@@ -1240,7 +1211,6 @@ class TemporaryShareMixin:
             self._update_menu_state()
             return
         self._enter_running_ui()
-        self._temporary_countdown.start()
         self._render_temporary_banner()
         self._update_menu_state()
         self._append_desktop_log("INFO", tr("temporary.log.restarted"))
@@ -1267,7 +1237,6 @@ class TemporaryShareMixin:
         ):
             return
         self._temporary_ready = False
-        self._temporary_countdown.stop()
         self._invalidate_temporary_invite()
         if self._temporary_state == "blocked":
             self._update_menu_state()
@@ -1304,7 +1273,6 @@ class TemporaryShareMixin:
             return
         self._temporary_state = "blocked"
         self._temporary_ready = False
-        self._temporary_countdown.stop()
         self._invalidate_temporary_invite()
         self._render_temporary_banner()
         self._append_desktop_log("ERROR", tr("temporary.log.blocked"))

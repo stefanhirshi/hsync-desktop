@@ -109,6 +109,7 @@ from hsync_desktop.config import (
     DEFAULT_TRASH_RETENTION_DAYS,
     DEFAULT_VERBOSE,
     DELETION_POLICIES,
+    GUI_HTTP_TIMEOUT_MIN,
     MIN_RESYNC_INTERVAL,
     SETTINGS_APP,
     SETTINGS_ORG,
@@ -1238,7 +1239,7 @@ class SettingsDialog(QDialog):
             return
         ssl_context = self._test_connection_ssl_context()
         trust_policy = self.server_trust.currentData()
-        timeout = float(max(5, self.http_timeout.value()))
+        timeout = float(max(GUI_HTTP_TIMEOUT_MIN, self.http_timeout.value()))
         self._start_probe(
             "server",
             lambda: self._server_probe_outcome(
@@ -1593,7 +1594,7 @@ class SettingsDialog(QDialog):
             ca_cert=self.ca_cert.text().strip(),
             binary=find_hsync_binary(),
         )
-        timeout = float(max(5, self.http_timeout.value()))
+        timeout = float(max(GUI_HTTP_TIMEOUT_MIN, self.http_timeout.value()))
         self._share_check_args = (base, bucket, api_key, trust, timeout)
         return lambda: check_share_access(base, bucket, api_key, trust=trust, timeout=timeout)
 

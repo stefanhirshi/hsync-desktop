@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from hsync_desktop import autostart
-from hsync_desktop.config import DEFAULT_HTTP_TIMEOUT
+from hsync_desktop.config import DEFAULT_HTTP_TIMEOUT, GUI_HTTP_TIMEOUT_MIN
 from hsync_desktop.docs_links import SETTINGS_CONNECTION_GUIDE
 from hsync_desktop.engine import (
     REASON_UNREACHABLE,
@@ -425,7 +425,7 @@ class ConnectionPage(WizardPage):
         return "bidirectional"
 
     def _timeout(self) -> float:
-        return float(max(5, DEFAULT_HTTP_TIMEOUT))
+        return float(max(GUI_HTTP_TIMEOUT_MIN, DEFAULT_HTTP_TIMEOUT))
 
     def _on_test_server(self) -> None:
         raw = self.server_url.text().strip()

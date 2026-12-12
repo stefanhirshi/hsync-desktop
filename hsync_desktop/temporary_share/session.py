@@ -30,6 +30,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from hsync_common.fs import atomic_write_text, read_json_record
+
 from hsync_desktop.temporary_share.model import TemporarySharePlan, TemporaryShareSession
 
 __all__ = [
@@ -503,7 +505,6 @@ def write_marker(
 ) -> Path:
     """Persist the v2 recovery record atomically (0600); no secrets."""
     marker_dir = cache_root or session.marker_path.parent
-    marker_dir.mkdir(parents=True, exist_ok=True, mode=stat.S_IRWXU)
     marker = marker_dir / f"{session.session_id}.json"
     payload = {
         "version": MARKER_VERSION,
@@ -529,20 +530,11 @@ def write_marker(
         "owned_identity": _identity(session.owned_root) if session.owned_root else None,
         "state_identity": _identity(session.state_dir),
     }
-    tmp = marker_dir / f".{session.session_id}.tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, ensure_ascii=True, sort_keys=True)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, marker)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    atomic_write_text(
+        marker,
+        json.dumps(payload, ensure_ascii=True, sort_keys=True),
+        mode=0o600,
+    )
     return marker
 
 
@@ -776,9 +768,8 @@ def discover_orphans(
 
 
 def _read_marker(marker_path: Path) -> dict | None:
-    try:
-        with open(marker_path, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+    return read_json_record(
+        marker_path.parent,
+        marker_path.name,
+        lambda payload: payload if isinstance(payload, dict) else None,
+    )

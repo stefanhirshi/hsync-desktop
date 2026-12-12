@@ -42,6 +42,9 @@ DEFAULT_CA_CERT = ""
 # strict | none. Passed to hsync-client via --server-trust.
 DEFAULT_SERVER_TRUST = "auto"
 DEFAULT_HTTP_TIMEOUT = defaults.HTTP_TIMEOUT_DEFAULT
+# The settings dialog offers a higher floor than the client's accepted minimum
+# (``HSYNC_HTTP_TIMEOUT_MIN``), so a UI-entered probe is never sub-5 seconds.
+GUI_HTTP_TIMEOUT_MIN = 5
 
 # Sync defaults
 DEFAULT_CONTINUOUS = True

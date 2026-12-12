@@ -15,7 +15,9 @@ import stat
 from pathlib import Path
 from typing import cast
 
+from hsync_common.defaults import HTTP_TIMEOUT_MAX
 from hsync_common.format import bps_to_mbps, mbps_to_bps
+from hsync_common.models.trash import resolve_trash_settings
 from hsync_common.protocol.pairing import (
     SYNC_DIRECTION_BIDIRECTIONAL,
     SYNC_DIRECTION_DOWNLOAD_ONLY,
@@ -33,6 +35,7 @@ from hsync_desktop.config import (
     DEFAULT_DELTA_MIN_FILE_SIZE_P2P_KB,
     DEFAULT_FONT_SCALE,
     DEFAULT_GROUP,
+    DEFAULT_HTTP_TIMEOUT,
     DEFAULT_MASS_DELETE_GUARD,
     DEFAULT_MASS_DELETE_PERCENT,
     DEFAULT_MASS_DELETE_THRESHOLD,
@@ -54,6 +57,7 @@ from hsync_desktop.config import (
     DELETION_POLICIES,
     FONT_SCALE_COMPACT,
     FONT_SCALE_STANDARD,
+    GUI_HTTP_TIMEOUT_MIN,
     GUI_MAX_WAIT_MIN,
     GUI_RETRY_DELAY_MIN,
     MAX_INBOUND_SIZE_MB_MAX,
@@ -196,8 +200,8 @@ def _append_connection_args(args: list[str], s: QSettings, p2p_enabled: bool) ->
                 args += ["--ca-cert", ca_path]
 
     # Validate HTTP timeout is in reasonable range
-    http_timeout = cast(int, s.value("connection/http_timeout", 30, int))
-    http_timeout = max(5, min(http_timeout, 300))
+    http_timeout = cast(int, s.value("connection/http_timeout", DEFAULT_HTTP_TIMEOUT, int))
+    http_timeout = max(GUI_HTTP_TIMEOUT_MIN, min(http_timeout, HTTP_TIMEOUT_MAX))
     args += ["--http-timeout", str(http_timeout)]
 
 
@@ -565,8 +569,8 @@ def get_trash_enabled() -> bool:
     s = QSettings(SETTINGS_ORG, SETTINGS_APP)
     if s.contains("sync/trash_enabled"):
         return bool(s.value("sync/trash_enabled", True, bool))
-    raw = os.environ.get("HSYNC_TRASH_ENABLED", "").strip().lower()
-    return raw not in {"0", "false", "no", "off"}
+    raw = os.environ.get("HSYNC_TRASH_ENABLED", "")
+    return resolve_trash_settings(enabled=raw).enabled
 
 
 def get_trash_retention_days() -> int:
@@ -580,7 +584,7 @@ def get_trash_retention_days() -> int:
         days = cast(int, s.value("sync/trash_retention", DEFAULT_TRASH_RETENTION_DAYS, int))
     except (TypeError, ValueError):
         return DEFAULT_TRASH_RETENTION_DAYS
-    return max(days, 1)
+    return max(resolve_trash_settings(retention_days=days).retention_days, 1)
 
 
 def get_trash_max_size_gb() -> int:
@@ -610,17 +614,11 @@ def trash_retention_days() -> int:
         return get_trash_retention_days() if get_trash_enabled() else 0
     if s.contains("sync/trash_retention"):
         return get_trash_retention_days()
-    enabled = os.environ.get("HSYNC_TRASH_ENABLED", "").strip().lower()
-    if enabled in {"0", "false", "no", "off"}:
-        return 0
-    raw = os.environ.get("HSYNC_TRASH_RETENTION_DAYS", "").strip()
-    if not raw:
-        return DEFAULT_TRASH_RETENTION_DAYS
-    try:
-        days = int(raw)
-    except ValueError:
-        return DEFAULT_TRASH_RETENTION_DAYS
-    return max(0, days)
+    settings = resolve_trash_settings(
+        enabled=os.environ.get("HSYNC_TRASH_ENABLED", ""),
+        retention_days=os.environ.get("HSYNC_TRASH_RETENTION_DAYS", ""),
+    )
+    return settings.retention_days if settings.enabled else 0
 
 
 def is_simulation_mode() -> bool:

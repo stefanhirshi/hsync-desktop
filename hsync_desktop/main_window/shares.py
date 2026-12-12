@@ -29,6 +29,7 @@ from hsync_desktop.config import (
     DEFAULT_P2P_ENABLED,
     DEFAULT_SERVER_TRUST,
     DEFAULT_SYNC_DIRECTION,
+    GUI_HTTP_TIMEOUT_MIN,
 )
 from hsync_desktop.crypto import resolve_secret
 from hsync_desktop.engine import (
@@ -351,7 +352,12 @@ class SharesMixin:
             ca_cert=str(values.get("connection/ca_cert", "")),
             binary=find_hsync_binary(),
         )
-        timeout = float(max(5, int(values.get("connection/http_timeout", DEFAULT_HTTP_TIMEOUT))))
+        timeout = float(
+            max(
+                GUI_HTTP_TIMEOUT_MIN,
+                int(values.get("connection/http_timeout", DEFAULT_HTTP_TIMEOUT)),
+            )
+        )
         return _ShareTarget(base, bucket, api_key, trust, timeout)
 
     def _start_share_probe(self, *, provision: bool) -> None:

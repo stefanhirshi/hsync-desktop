@@ -1085,7 +1085,7 @@ class TemporaryShareMixin:
 
     # ── Ordinary-control lock ────────────────────────────────────────────
 
-    def _apply_temporary_lock(self) -> None:
+    def _apply_temporary_lock(self) -> None:  # noqa: C901
         """Apply the temporary state's control set after every menu refresh.
 
         Start exists only to restart a run that exited unexpectedly; Stop and End
@@ -1098,9 +1098,29 @@ class TemporaryShareMixin:
             self._act_temporary_create.setEnabled(not active and self._temporary_capability_ok)
             self._act_temporary_join.setEnabled(not active and self._temporary_capability_ok)
             self._act_temporary_end.setEnabled(active and state != "ending")
-        if active and getattr(self, "_tray", None) is not None:
-            self._tray.set_temporary_locked(True, can_restart=state == "client_exited")
+        tray_lock = getattr(getattr(self, "_tray", None), "set_temporary_locked", None)
+        if callable(tray_lock):
+            tray_lock(active, can_restart=state == "client_exited")
         if not active:
+            # The lock disables some ordinary commands that no other refresh path
+            # owns; restore them when the session ends.
+            for widget in (
+                getattr(self, "_act_settings", None),
+                getattr(self, "_act_setup_wizard", None),
+                getattr(self, "_shares_button", None),
+            ):
+                if widget is not None:
+                    widget.setEnabled(True)
+            for widget in (
+                getattr(self, "_act_start", None),
+                getattr(self, "_act_stop", None),
+                getattr(self, "_act_preview_changes", None),
+                getattr(self, "_btn_start", None),
+                getattr(self, "_btn_stop", None),
+                getattr(self, "_btn_preview_changes", None),
+            ):
+                if widget is not None:
+                    widget.setVisible(True)
             return
         can_restart = state == "client_exited"
         can_end = state not in ("starting", "ending")

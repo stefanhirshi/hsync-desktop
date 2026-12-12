@@ -274,11 +274,16 @@ class SystemTray(QSystemTrayIcon):
         Start exists only to restart an exited session; Stop enters the typed end
         flow; Preview, Settings and the setup wizard stay disabled.
         """
-        self._act_start.setEnabled(can_restart if locked else True)
-        self._act_stop.setEnabled(locked)
-        self._act_preview_changes.setEnabled(not locked)
-        self._act_settings.setEnabled(not locked)
-        self._act_setup_wizard.setEnabled(not locked)
+        if not locked:
+            self._act_preview_changes.setEnabled(True)
+            self._act_settings.setEnabled(True)
+            self._act_setup_wizard.setEnabled(True)
+            return
+        self._act_start.setEnabled(can_restart)
+        self._act_stop.setEnabled(True)
+        self._act_preview_changes.setEnabled(False)
+        self._act_settings.setEnabled(False)
+        self._act_setup_wizard.setEnabled(False)
 
     def set_start_enabled(self, enabled: bool) -> None:
         """Enable or disable the Start entry in the tray menu.

@@ -625,3 +625,41 @@ class TestTemporaryMenuPlacement:
         window._update_menu_state()
         assert not window._act_temporary_create.isEnabled()
         assert not window._act_temporary_join.isEnabled()
+
+
+class TestLockRestoration:
+    def test_help_wizard_and_settings_return_after_the_session(self, window, tmp_path):
+        session = _session(
+            TemporarySharePlan(role="host", direction="download-only", password=PASSWORD),
+            tmp_path,
+        )
+        window._temporary_session = session
+        window._temporary_state = "running"
+        window._apply_temporary_lock()
+        assert not window._act_setup_wizard.isEnabled()
+        assert not window._act_settings.isEnabled()
+
+        window._temporary_session = None
+        window._temporary_state = "idle"
+        window._apply_temporary_lock()
+        assert window._act_setup_wizard.isEnabled()
+        assert window._act_settings.isEnabled()
+        assert window._act_start.isVisible()
+
+    def test_back_is_hidden_on_the_first_page(self, qtbot, tmp_path):
+        wizard = CreateTemporaryShareWizard(initial_folder=tmp_path)
+        qtbot.addWidget(wizard)
+        assert wizard._back.isHidden()
+        wizard._show_page(1)
+        assert not wizard._back.isHidden()
+
+    def test_only_the_chosen_selector_is_visible(self, qtbot, tmp_path):
+        wizard = CreateTemporaryShareWizard(initial_folder=tmp_path)
+        qtbot.addWidget(wizard)
+        wizard._direction_cards["upload-only"].set_selected(True)
+        wizard._selection.files_radio.setChecked(True)
+        assert wizard._selection.folder_edit.isHidden()
+        assert not wizard._selection.files_button.isHidden()
+        wizard._selection.folder_radio.setChecked(True)
+        assert not wizard._selection.folder_edit.isHidden()
+        assert wizard._selection.files_button.isHidden()

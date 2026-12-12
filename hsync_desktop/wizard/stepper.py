@@ -30,9 +30,10 @@ class StepIndicator(QWidget):
     the accessible name carries the "Step N of M: <label>" orientation.
     """
 
-    def __init__(self, count: int) -> None:
+    def __init__(self, count: int, *, step_keys: tuple[str, ...] | None = None) -> None:
         super().__init__()
         self._count = count
+        self._step_keys = step_keys or _STEP_KEYS
         self._current = 0
         self._badges: list[QLabel] = []
         self._labels: list[QLabel] = []
@@ -58,7 +59,9 @@ class StepIndicator(QWidget):
 
     def apply_translations(self) -> None:
         for index in range(self._count):
-            self._full_texts[index] = tr(_STEP_KEYS[index]) if index < len(_STEP_KEYS) else ""
+            self._full_texts[index] = (
+                tr(self._step_keys[index]) if index < len(self._step_keys) else ""
+            )
         self._apply_elision()
         self.set_current(self._current)
 

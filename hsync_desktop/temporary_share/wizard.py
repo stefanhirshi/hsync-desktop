@@ -46,6 +46,7 @@ from hsync_desktop.temporary_share.model import SelectionMode, ShareDirection, T
 from hsync_desktop.temporary_share.session import suggested_receive_folder
 from hsync_desktop.widgets.secret_reveal import add_reveal_toggle
 from hsync_desktop.widgets.toggle_switch import ToggleSwitch
+from hsync_desktop.wizard.stepper import StepIndicator
 from hsync_desktop.wizard.widgets import PrimaryButton, RadioCard, section_title
 
 __all__ = ["CreateTemporaryShareWizard", "JoinTemporaryShareWizard"]
@@ -86,7 +87,14 @@ def _toggle_row(label: str, toggle: ToggleSwitch, description: str = "") -> QWid
 class _TemporaryWizard(QDialog):
     """Shared navigation shell; subclasses provide the pages."""
 
-    def __init__(self, title: str, parent: QWidget | None = None, *, steps: int) -> None:
+    def __init__(
+        self,
+        title: str,
+        parent: QWidget | None = None,
+        *,
+        steps: int,
+        step_keys: tuple[str, ...],
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setModal(True)
@@ -96,8 +104,11 @@ class _TemporaryWizard(QDialog):
         self._plan: TemporarySharePlan | None = None
 
         root = QVBoxLayout(self)
-        self._step_label = QLabel(self)
-        root.addWidget(self._step_label)
+        self._subtitle = QLabel(title, self)
+        self._subtitle.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        root.addWidget(self._subtitle)
+        self._stepper = StepIndicator(steps, step_keys=step_keys)
+        root.addWidget(self._stepper)
         self._page_title = section_title("")
         root.addWidget(self._page_title)
         self._stack = QStackedWidget(self)
@@ -133,11 +144,7 @@ class _TemporaryWizard(QDialog):
     def _show_page(self, index: int) -> None:
         self._index = max(0, min(index, self._steps - 1))
         self._stack.setCurrentIndex(self._index)
-        self._step_label.setText(
-            tr("wizard.step")
-            .replace("{current}", str(self._index + 1))
-            .replace("{total}", str(self._steps))
-        )
+        self._stepper.set_current(self._index)
         current = self._stack.currentWidget()
         self._page_title.setText(str(current.property("wizardTitle") or "") if current else "")
         self._back.setVisible(self._index > 0)
@@ -195,13 +202,22 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
     def __init__(
         self, parent: QWidget | None = None, *, initial_folder: Path | None = None
     ) -> None:
-        super().__init__(tr("temporary.create.title"), parent, steps=4)
+        super().__init__(
+            tr("temporary.create.title"),
+            parent,
+            steps=4,
+            step_keys=(
+                "temporary.wizard.step.direction",
+                "temporary.wizard.step.content",
+                "temporary.wizard.step.protection",
+                "temporary.wizard.step.review",
+            ),
+        )
         self._direction = "bidirectional"
 
         # 1 — direction cards
         direction_page = QWidget(self)
         direction_layout = QVBoxLayout(direction_page)
-        direction_layout.addWidget(QLabel(tr("temporary.create.intro"), direction_page))
         self._direction_group = QButtonGroup(self)
         self._direction_cards: dict[str, RadioCard] = {}
         for direction, key, icon_name in _DIRECTIONS:
@@ -239,6 +255,9 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
         # 3 — protection and options
         protection_page = QWidget(self)
         protection_layout = QVBoxLayout(protection_page)
+        access_hint = QLabel(tr("wizard.protection_hint"), protection_page)
+        access_hint.setWordWrap(True)
+        protection_layout.addWidget(access_hint)
         self._protect = ToggleSwitch(protection_page)
         self._protect.setChecked(True)
         protection_layout.addWidget(_toggle_row(tr("temporary.create.protect"), self._protect))
@@ -306,10 +325,7 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
         if index == 1:
             sender_only = self._direction == "upload-only"
             self._content_hint.setText(
-                tr("wizard.content_hint").replace(
-                    "{mode}",
-                    tr("temporary.select.files" if sender_only else "temporary.select.folder"),
-                )
+                tr("wizard.content_hint" if sender_only else "wizard.folder_hint")
             )
         if index == 3:
             mode, folder, sources, _problem = self._selection.selection()
@@ -391,7 +407,16 @@ class JoinTemporaryShareWizard(_TemporaryWizard):
     def __init__(
         self, parent: QWidget | None = None, *, initial_folder: Path | None = None
     ) -> None:
-        super().__init__(tr("temporary.join.title"), parent, steps=3)
+        super().__init__(
+            tr("temporary.join.title"),
+            parent,
+            steps=3,
+            step_keys=(
+                "temporary.wizard.step.invite",
+                "temporary.wizard.step.content",
+                "temporary.wizard.step.review",
+            ),
+        )
         self._invite_plan: TemporarySharePlan | None = None
         self._initial_folder = initial_folder
         self._selection_direction = ""

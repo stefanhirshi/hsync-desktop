@@ -273,6 +273,12 @@ def window(qtbot, monkeypatch, settings):
 
     monkeypatch.setattr(sync_stamp_module, "QSettings", lambda *a, **k: settings)
     _patch_all(monkeypatch, "find_hsync_binary", lambda: "/fake/hsync")
+    # Recovery markers live in the user's real cache; a leftover session from a
+    # manual run must not open a modal while a test builds the window.
+    monkeypatch.setattr(
+        "hsync_desktop.main_window.temporary_share.discover_orphans",
+        lambda *a, **k: [],
+    )
     engine = HsyncEngine(binary_path="/fake/hsync")
     win = MainWindow(engine)
     qtbot.addWidget(win)

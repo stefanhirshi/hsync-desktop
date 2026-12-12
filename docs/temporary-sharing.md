@@ -14,18 +14,18 @@ folder. Received files always go to a folder you choose.
 
 - Both devices must be on the same local network; discovery uses mDNS.
 - The other device must run HSYNC Desktop with the same version.
-- Decide what the other side may do: **Send only**, **Receive only** or
-  **Exchange**.
+- Decide what the other side may do: **Share your files**, **Receive files from
+  others** or **Exchange**.
 
 ## Create a share
 
 1. Choose **Sync → Temporary sharing → Start temporary share**.
 2. In the wizard, pick one of the three direction cards.
 3. Choose what to share:
-   - **Send only**: **Share a folder** (used in place, no copy) or **Send
-     selected files** (copied to a temporary `HSYNC Sessions` snapshot that is
-     removed at End).
-   - **Receive only**: the folder where incoming files will land.
+   - **Share your files**: **Share a folder** (used in place, no copy) or
+     **Send selected files** (copied to a temporary `HSYNC Sessions` snapshot
+     that is removed at End).
+   - **Receive files from others**: the folder where incoming files will land.
    - **Exchange**: your local folder; each device has its own synchronized copy.
 4. Leave the **Protect with a password** switch on (use the eye icon to reveal
    it), or confirm an open share. The optional verification code switch is off

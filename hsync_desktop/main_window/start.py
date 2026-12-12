@@ -144,6 +144,15 @@ class StartMixin:
 
     def _update_path_display(self) -> None:
         """Update the path label, sync direction icon, and remote endpoint."""
+        if getattr(self, "_temporary_session", None) is not None:
+            # The temporary surface owns the header: never let a later settings
+            # or path refresh reveal the persistent share name again.
+            self._path_label.setText(tr("temporary.window.title"))
+            self._path_label.setToolTip(tr("temporary.window.lan"))
+            self._path_label.show()
+            self._shares_button.setVisible(False)
+            self._remote_label.setText(tr("temporary.window.lan"))
+            return
         from hsync_desktop.icons import HEADER_ICON_PX
         from hsync_desktop.icons import icon as get_icon
 

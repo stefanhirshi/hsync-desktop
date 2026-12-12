@@ -92,11 +92,11 @@ class FolderSelectionControls(QWidget):
         layout.addWidget(self.folder_label)
         self.folder_edit = QLineEdit(self)
         self.folder_edit.setReadOnly(True)
-        browse = QPushButton(tr("temporary.select.browse"), self)
-        browse.clicked.connect(self._browse_folder)
+        self._browse = QPushButton(tr("temporary.select.browse"), self)
+        self._browse.clicked.connect(self._browse_folder)
         folder_row = QHBoxLayout()
         folder_row.addWidget(self.folder_edit, 1)
-        folder_row.addWidget(browse)
+        folder_row.addWidget(self._browse)
         layout.addLayout(folder_row)
         self.files_button = QPushButton(tr("temporary.select.choose_files"), self)
         self.files_button.clicked.connect(self._choose_files)
@@ -126,8 +126,11 @@ class FolderSelectionControls(QWidget):
 
     def _sync_mode(self) -> None:
         files = self._allow_files and self.files_radio.isChecked()
-        self.folder_edit.setEnabled(not files)
-        self.files_button.setEnabled(files)
+        # Show only the selector the user chose; a disabled second selector is
+        # noise and is easy to mistake for an unavailable option.
+        self.folder_edit.setVisible(not files)
+        self._browse.setVisible(not files)
+        self.files_button.setVisible(files)
         self.files_label.setVisible(files)
         self.folder_label.setVisible(not files)
 
@@ -229,6 +232,7 @@ class EndShareDialog(QDialog):
         details: str = "",
         folder_owned: bool = False,
     ) -> None:
+        del folder_owned
         super().__init__(parent)
         self.setWindowTitle(tr("temporary.end.title"))
         self.setModal(True)
@@ -242,13 +246,6 @@ class EndShareDialog(QDialog):
             detail_label = QLabel(details)
             detail_label.setWordWrap(True)
             layout.addWidget(detail_label)
-        fate = QLabel(
-            tr("temporary.end.snapshot_removed")
-            if folder_owned
-            else tr("temporary.end.files_remain").replace("{folder}", folder or "")
-        )
-        fate.setWordWrap(True)
-        layout.addWidget(fate)
         if folder:
             open_folder = QPushButton(tr("temporary.banner.open_folder"), self)
             open_folder.clicked.connect(

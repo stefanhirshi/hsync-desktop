@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QRadioButton,
+    QSizePolicy,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -121,6 +122,8 @@ class ActionCard(QPushButton):
         super().__init__(parent)
         self.setObjectName("actionCard")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMinimumHeight(68)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._card_icon = QLabel(self)
         self._card_icon.setFixedSize(28, 28)
         self._card_icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)

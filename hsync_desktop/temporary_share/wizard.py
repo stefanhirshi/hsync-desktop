@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import cast
 
 from hsync_common.protocol.rdv_tokens import WeakGroupPassphrase, validate_group_passphrase
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from hsync_desktop.i18n import tr
+from hsync_desktop.icons import icon, themed_icon
 from hsync_desktop.temporary_share.dialog import (
     FolderSelectionControls,
     generate_passphrase,
@@ -101,6 +103,7 @@ class _TemporaryWizard(QDialog):
         self._stack = QStackedWidget(self)
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(self._stack)
         root.addWidget(scroll, 1)
         self._error = QLabel("", self)
@@ -110,6 +113,7 @@ class _TemporaryWizard(QDialog):
         root.addWidget(self._error)
         buttons = QHBoxLayout()
         self._back = QPushButton(tr("wizard.action.back"), self)
+        self._back.setIcon(icon("go-previous"))
         self._back.clicked.connect(self._on_back)
         buttons.addWidget(self._back)
         buttons.addStretch(1)
@@ -117,6 +121,7 @@ class _TemporaryWizard(QDialog):
         self._cancel.clicked.connect(self.reject)
         buttons.addWidget(self._cancel)
         self._next = PrimaryButton(tr("wizard.action.continue"))
+        self._next.setTrailingIcon(themed_icon("go-next", "#FFFFFF"))
         self._next.clicked.connect(self._on_next)
         buttons.addWidget(self._next)
         root.addLayout(buttons)
@@ -129,13 +134,14 @@ class _TemporaryWizard(QDialog):
         self._index = max(0, min(index, self._steps - 1))
         self._stack.setCurrentIndex(self._index)
         self._step_label.setText(
-            tr("temporary.wizard.step")
+            tr("wizard.step")
             .replace("{current}", str(self._index + 1))
             .replace("{total}", str(self._steps))
         )
         current = self._stack.currentWidget()
         self._page_title.setText(str(current.property("wizardTitle") or "") if current else "")
-        self._back.setEnabled(self._index > 0)
+        self._back.setVisible(self._index > 0)
+        self._next.setTrailingIcon(themed_icon("go-next", "#FFFFFF"))
         self._next.setText(
             tr("temporary.create.action")
             if self._index == self._steps - 1 and isinstance(self, CreateTemporaryShareWizard)
@@ -211,7 +217,7 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
             direction_layout.addWidget(card)
         self._direction_cards["bidirectional"].set_selected(True)
         direction_layout.addStretch(1)
-        self.add_page(direction_page, tr("temporary.wizard.direction_title"))
+        self.add_page(direction_page, tr("wizard.direction_title"))
 
         # 2 — content
         content_page = QWidget(self)
@@ -228,7 +234,7 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
         )
         content_layout.addWidget(self._selection)
         content_layout.addStretch(1)
-        self.add_page(content_page, tr("temporary.wizard.content_title"))
+        self.add_page(content_page, tr("wizard.content_title"))
 
         # 3 — protection and options
         protection_page = QWidget(self)
@@ -260,7 +266,7 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
             )
         )
         protection_layout.addStretch(1)
-        self.add_page(protection_page, tr("temporary.wizard.protection_title"))
+        self.add_page(protection_page, tr("wizard.protection_title"))
 
         # 4 — review
         review_page = QWidget(self)
@@ -269,9 +275,8 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
         self._review.setWordWrap(True)
         review_layout.addWidget(self._review)
         review_layout.addWidget(QLabel(tr("temporary.summary.stop_warning"), review_page))
-        review_layout.addWidget(QLabel(tr("temporary.disclaimer"), review_page))
         review_layout.addStretch(1)
-        self.add_page(review_page, tr("temporary.wizard.review_title"))
+        self.add_page(review_page, tr("wizard.review_title"))
 
         self._protect.toggled.connect(self._on_protection)
         self._on_protection(True)
@@ -301,7 +306,7 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
         if index == 1:
             sender_only = self._direction == "upload-only"
             self._content_hint.setText(
-                tr("temporary.wizard.content_hint").replace(
+                tr("wizard.content_hint").replace(
                     "{mode}",
                     tr("temporary.select.files" if sender_only else "temporary.select.folder"),
                 )
@@ -331,7 +336,7 @@ class CreateTemporaryShareWizard(_TemporaryWizard):
                 parts.append(tr("temporary.summary.free").replace("{free}", str(free_mb)))
             except OSError:
                 pass
-            self._review.setText("\n".join(parts))
+            self._review.setText("\n\n".join(parts))
 
     def validate_page(self, index: int) -> str | None:
         if index == 2 and self._protect.isChecked():
@@ -404,7 +409,7 @@ class JoinTemporaryShareWizard(_TemporaryWizard):
         self._invite_preview.hide()
         invite_layout.addWidget(self._invite_preview)
         invite_layout.addStretch(1)
-        self.add_page(invite_page, tr("temporary.wizard.invite_title"))
+        self.add_page(invite_page, tr("wizard.invite_title"))
 
         content_page = QWidget(self)
         content_layout = QVBoxLayout(content_page)
@@ -421,7 +426,7 @@ class JoinTemporaryShareWizard(_TemporaryWizard):
         self._join_selection.setVisible(False)
         content_layout.addWidget(self._join_selection)
         content_layout.addStretch(1)
-        self.add_page(content_page, tr("temporary.wizard.join_content_title"))
+        self.add_page(content_page, tr("wizard.join_content_title"))
 
         review_page = QWidget(self)
         review_layout = QVBoxLayout(review_page)
@@ -438,9 +443,8 @@ class JoinTemporaryShareWizard(_TemporaryWizard):
             )
         )
         review_layout.addWidget(QLabel(tr("temporary.summary.stop_warning"), review_page))
-        review_layout.addWidget(QLabel(tr("temporary.disclaimer"), review_page))
         review_layout.addStretch(1)
-        self.add_page(review_page, tr("temporary.wizard.review_title"))
+        self.add_page(review_page, tr("wizard.review_title"))
         self._show_page(0)
 
     def _decode(self) -> TemporarySharePlan | None:
@@ -484,7 +488,7 @@ class JoinTemporaryShareWizard(_TemporaryWizard):
             if plan is not None:
                 self._configure_join_selection(plan.participant_direction)
                 self._join_hint.setText(
-                    tr("temporary.wizard.join_content_hint").replace(
+                    tr("wizard.join_content_hint").replace(
                         "{direction}",
                         tr(_direction_label_key(plan.participant_direction)),
                     )
@@ -513,7 +517,7 @@ class JoinTemporaryShareWizard(_TemporaryWizard):
                 parts.append(tr("temporary.summary.free").replace("{free}", str(free_mb)))
             except OSError:
                 pass
-            self._join_review.setText("\n".join(parts))
+            self._join_review.setText("\n\n".join(parts))
 
     def validate_page(self, index: int) -> str | None:
         if index == 0:

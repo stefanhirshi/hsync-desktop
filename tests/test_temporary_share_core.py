@@ -416,7 +416,7 @@ class TestEngineArgs:
     @pytest.mark.parametrize(
         ("creator_direction", "host_direction", "writes_flag"),
         [
-            ("upload-only", "upload-only", "--allow-unauthenticated-p2p"),
+            ("upload-only", "upload-only", "--allow-unauthenticated-writes"),
             ("download-only", "download-only", "--allow-unauthenticated-writes"),
             ("bidirectional", "bidirectional", "--allow-unauthenticated-writes"),
         ],

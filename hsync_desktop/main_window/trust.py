@@ -273,6 +273,11 @@ class TrustMixin:
         arriving while a prompt is already open — the modal ``exec()`` runs a
         nested event loop — are ignored.
         """
+        if getattr(self, "_temporary_session", None) is not None:
+            enter_blocked = getattr(self, "_enter_temporary_blocked", None)
+            if callable(enter_blocked):
+                enter_blocked()
+            return
         if self._auth_prompt_active:
             return
         self._auth_prompt_active = True

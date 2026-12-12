@@ -670,6 +670,13 @@ class TemporaryShareMixin:
         self._path_icon_label.setEnabled(True)
         self._path_label.setEnabled(True)
         self._remote_label.setEnabled(True)
+        for widget in (
+            getattr(self, "_btn_start", None),
+            getattr(self, "_btn_stop", None),
+            getattr(self, "_btn_preview_changes", None),
+        ):
+            if widget is not None:
+                widget.setVisible(True)
         self._update_path_display()
         self._shares_button.setVisible(self._share_store.has_shares())
 
@@ -1111,6 +1118,16 @@ class TemporaryShareMixin:
         ):
             if widget is not None:
                 widget.setEnabled(False)
+        for widget in (
+            getattr(self, "_act_start", None),
+            getattr(self, "_btn_start", None),
+            getattr(self, "_act_stop", None),
+            getattr(self, "_btn_stop", None),
+            getattr(self, "_act_preview_changes", None),
+            getattr(self, "_btn_preview_changes", None),
+        ):
+            if widget is not None:
+                widget.setVisible(False)
         for widget in (getattr(self, "_act_start", None), getattr(self, "_btn_start", None)):
             if widget is not None:
                 widget.setEnabled(can_restart)

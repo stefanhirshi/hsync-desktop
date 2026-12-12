@@ -27,8 +27,8 @@ folder basename; the UI never shows it.
 
 | File | Responsibility |
 | --- | --- |
-| `model.py::TemporarySharePlan` | role, direction, password (repr-hidden), optional 5-digit code, selection mode/files, chosen/receive folder, creator coordinates and local `auto_end_after_sync` |
-| `model.py::TemporaryShareSession` | plan, bucket, engine root, state, marker, creator identity, `folder_owned`, `owned_root`, `display_label`, `folder_created`; `engine_direction` maps a joiner |
+| `hsync_desktop/temporary_share/model.py::TemporarySharePlan` | role, direction, password (repr-hidden), optional 5-digit code, selection mode/files, chosen/receive folder, creator coordinates and local `auto_end_after_sync` |
+| `hsync_desktop/temporary_share/model.py::TemporaryShareSession` | plan, bucket, engine root, state, marker, creator identity, `folder_owned`, `owned_root`, `display_label`, `folder_created`; `engine_direction` maps a joiner |
 | `session.py::create_session_in_place` | validate a user folder and create state + marker; no copy |
 | `session.py::create_receive_session` | validate/create the user receive folder and state + marker |
 | `session.py::create_file_session` | create `~/HSYNC Sessions/<date time>/files`, write the marker first, snapshot-copy files (`copy2`, case-insensitive suffix, free-space preflight) and roll back on error |
@@ -38,7 +38,7 @@ folder basename; the UI never shows it.
 | `invite.py::encode_invite/decode_invite` | canonical `hsync-share:v1:` codec; no path, strict CID/fingerprint/name/direction/password |
 | `args.py::build_temporary_share_args` | `p2p -p <root> --group <bucket>`, direction mapping, no mesh/delta, `--deletion-policy keep` in every mode |
 | `args.py::build_launch_profile` | isolated `HSYNC_STATE_DIR`/locks and the secret; no QSettings |
-| `dialog.py::FolderSelectionControls` | shared folder/files selector; files only for sending roles; invite/end dialogs remain here |
+| `hsync_desktop/temporary_share/dialog.py::FolderSelectionControls` | shared folder/files selector; files only for sending roles; invite/end dialogs remain here |
 | `wizard.py::CreateTemporaryShareWizard` / `JoinTemporaryShareWizard` | step-by-step create/join flows with direction `RadioCard`s, Settings `ToggleSwitch` rows, inline password reveal and review |
 | `banner.py::TemporaryShareBanner` | generic label, direction, path, participants, Invite/Open folder/End |
 | `main_window/temporary_share.py::TemporaryShareMixin` | create/join wizards, start, readiness/invite, completion/auto-end, typed end/quit, recovery, UI lock |
@@ -64,7 +64,7 @@ All modes keep deletions local (`--deletion-policy keep`, no
 `--allow-deletions`). The temporary host denies DELETE, rename, permission-only
 changes and tombstone merge in every direction (`hsync-client/hsync_client/temporary.py::temporary_operation_allowed`);
 receive-only still stages uploads per submission and publishes with
-`utils/fs_ops.py::publish_without_replace` (same bytes idempotent, different
+`hsync-client/hsync_client/utils/fs_ops.py::publish_without_replace` (same bytes idempotent, different
 bytes `409 conflict_lost`).
 
 `--sync-direction` selects only the transfer direction; the no-destructive
